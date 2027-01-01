@@ -32,7 +32,10 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Daymark.apk
+
       - uses: actions/upload-artifact@v4
         with:
-          name: daymark-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Daymark-apk
+          path: Daymark.apk

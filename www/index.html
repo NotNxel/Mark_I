@@ -4,25 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Daymark</title>
-<meta name="claude:search" content="Daymark is a mobile color journal. Log one color a day for how it felt, then browse a 365-day year grid, a month calendar and a photo journal, with streaks and yearly progress. Entries and photos stay in the browser.">
-<meta name="theme-color" content="#F4F1EA">
+<meta name="claude:search" content="Daymark is a mobile mood journal. Log one color a day for how it felt, from joyful yellow to sad blue, then browse a 365-day year grid, a month calendar and a photo journal, with streaks and yearly progress. Entries and photos stay in the browser.">
+<meta name="theme-color" content="#F6F2EA">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-/* Plan: warm paper neutrals, one ambient hue that follows the day's color, four type sizes (56, 22, 15, 12). */
+/* Plan: warm paper neutrals; the hero is a gradient in today's mood color; the mood spectrum runs warm to cool. Four type sizes only (56, 22, 15, 12). */
 :root {
-  --bg: #F4F1EA;
-  --ink: #25241F;
-  --ink-2: rgba(37,36,31,.64);
-  --ink-3: rgba(37,36,31,.44);
-  --line: rgba(37,36,31,.08);
-  --cell-empty: rgba(37,36,31,.08);
-  --field: rgba(255,255,255,.45);
-  --glass: rgba(255,255,255,.56);
-  --glass-strong: rgba(255,255,255,.74);
-  --hairline: rgba(255,255,255,.6);
-  --shadow: 0 8px 24px rgba(37,36,31,.08);
-  --danger: #A4472F;
-  --ambient: #BDB197;
+  --bg: #F6F2EA;
+  --ink: #262520;
+  --ink-2: rgba(38,37,32,.66);
+  --ink-3: rgba(38,37,32,.46);
+  --line: rgba(38,37,32,.09);
+  --cell-empty: rgba(38,37,32,.08);
+  --field: rgba(255,255,255,.6);
+  --glass: rgba(255,255,255,.58);
+  --glass-strong: rgba(255,255,255,.8);
+  --hairline: rgba(255,255,255,.7);
+  --shadow: 0 8px 24px rgba(38,37,32,.1);
+  --danger: #B3402A;
+  --ambient: #E2D8C3;
+  --mood: #E2D8C3;
+  --mood-2: #F2EBDC;
+  --on-mood: #1c1b18;
   --fs-hero: 56px;
   --fs-head: 22px;
   --fs-body: 15px;
@@ -31,18 +34,18 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #141413;
-    --ink: #F2EFE8;
-    --ink-2: rgba(242,239,232,.66);
-    --ink-3: rgba(242,239,232,.46);
-    --line: rgba(242,239,232,.08);
-    --cell-empty: rgba(242,239,232,.09);
-    --field: rgba(255,255,255,.05);
-    --glass: rgba(28,28,26,.6);
-    --glass-strong: rgba(34,34,31,.8);
+    --bg: #121211;
+    --ink: #F3F0E9;
+    --ink-2: rgba(243,240,233,.68);
+    --ink-3: rgba(243,240,233,.46);
+    --line: rgba(243,240,233,.09);
+    --cell-empty: rgba(243,240,233,.09);
+    --field: rgba(255,255,255,.06);
+    --glass: rgba(30,30,28,.62);
+    --glass-strong: rgba(36,36,33,.86);
     --hairline: rgba(255,255,255,.1);
-    --shadow: 0 8px 28px rgba(0,0,0,.35);
-    --danger: #E08A6E;
+    --shadow: 0 8px 28px rgba(0,0,0,.4);
+    --danger: #E8886C;
     color-scheme: dark;
   }
 }
@@ -62,16 +65,16 @@ body {
 button, input, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: default; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
-/* Ambient light: one soft blurred disc, hue follows the day's color */
+/* Ambient light behind the content, hue follows today's mood */
 .ambient {
-  position: fixed; left: 50%; top: -240px;
-  width: 760px; height: 760px; margin-left: -380px;
+  position: fixed; left: 50%; top: 40vh;
+  width: 720px; height: 720px; margin-left: -360px;
   border-radius: 50%;
   background-color: var(--ambient);
-  filter: blur(96px);
-  opacity: .9;
+  filter: blur(110px);
+  opacity: .35;
   transition: background-color 900ms ease;
   pointer-events: none; z-index: 0;
 }
@@ -81,15 +84,23 @@ button:disabled { cursor: default; }
   height: 100%; max-width: 480px; margin: 0 auto;
   display: flex; flex-direction: column;
 }
-.topbar {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: calc(env(safe-area-inset-top) + 16px) 16px 0;
+
+/* Hero: full-bleed gradient in today's mood, no frame */
+.hero {
+  flex-shrink: 0;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px 48px;
+  background:
+    radial-gradient(120% 90% at 85% 0%, rgba(255,255,255,.3), rgba(255,255,255,0) 60%),
+    linear-gradient(170deg, var(--mood) 0%, var(--mood-2) 100%);
+  color: var(--on-mood);
 }
-.brand { font-weight: 600; letter-spacing: .01em; }
+.hero .meta { color: inherit; opacity: .72; }
+.topbar { display: flex; justify-content: space-between; align-items: center; margin: 0 -8px; }
+.brand { font-weight: 600; letter-spacing: .01em; opacity: .85; }
 .top-actions { display: flex; gap: 8px; }
 .icon-btn {
   width: 48px; height: 48px; border-radius: 50%;
-  display: grid; place-items: center; color: var(--ink);
+  display: grid; place-items: center; color: inherit;
 }
 .icon-btn svg, .photo-add svg, .thumb-x svg {
   width: 24px; height: 24px; fill: none; stroke: currentColor;
@@ -97,30 +108,32 @@ button:disabled { cursor: default; }
 }
 .thumb-x svg { width: 16px; height: 16px; stroke: #fff; stroke-width: 2; }
 .icon-btn:disabled { opacity: .32; }
-
-/* Hero: full-bleed, no frame */
-.hero { padding: 48px 16px 32px; }
+.greeting { margin-top: 24px; font-size: var(--fs-head); font-weight: 600; text-wrap: balance; }
 .hero-num {
+  margin-top: 24px;
   font-size: var(--fs-hero); font-weight: 600; line-height: 1;
   letter-spacing: -.03em; font-variant-numeric: tabular-nums;
 }
-.hero-label { margin-top: 8px; color: var(--ink-2); }
-.hero-meta { margin-top: 8px; font-size: var(--fs-meta); color: var(--ink-3); }
+.hero-label { margin-top: 8px; }
+.hero-meta { margin-top: 8px; font-size: var(--fs-meta); }
+.btn-hero {
+  height: 48px; padding: 0 24px; margin-top: 24px;
+  border-radius: 999px; background: var(--on-mood); color: var(--mood); font-weight: 600;
+}
+.btn-hero:disabled { opacity: .32; }
 
 .btn-primary {
-  height: 48px; padding: 0 24px; margin-top: 24px;
+  height: 48px; padding: 0 24px;
   border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 600;
 }
 .btn-primary:disabled { opacity: .32; }
-.btn-ghost {
-  height: 48px; padding: 0 16px; border-radius: 999px; color: var(--ink-2);
-}
+.btn-ghost { height: 48px; padding: 0 16px; border-radius: 999px; color: var(--ink-2); }
 .danger { color: var(--danger); }
 
 /* Main scroll area */
 .main {
   flex: 1; min-height: 0; overflow-y: auto;
-  padding: 0 16px calc(env(safe-area-inset-bottom) + 96px);
+  padding: 24px 16px calc(env(safe-area-inset-bottom) + 96px);
   scrollbar-width: none;
 }
 .main::-webkit-scrollbar { display: none; }
@@ -148,14 +161,8 @@ button:disabled { cursor: default; }
   position: absolute; top: 0; white-space: nowrap;
   font-size: var(--fs-meta); color: var(--ink-3);
 }
-.cells {
-  display: grid; gap: 8px;
-  grid-template-rows: repeat(7, 16px);
-}
-.cell {
-  width: 16px; height: 16px; border-radius: 4px; display: block;
-  background: var(--cell-empty);
-}
+.cells { display: grid; gap: 8px; grid-template-rows: repeat(7, 16px); }
+.cell { width: 16px; height: 16px; border-radius: 4px; display: block; background: var(--cell-empty); }
 .cell.future { background: transparent; box-shadow: inset 0 0 0 1px var(--cell-empty); }
 .cell.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--ink); }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
@@ -164,10 +171,7 @@ button:disabled { cursor: default; }
 
 /* Month calendar */
 .weekdays, .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
-.weekdays span {
-  height: 24px; line-height: 24px; text-align: center;
-  font-size: var(--fs-meta); color: var(--ink-3);
-}
+.weekdays span { height: 24px; line-height: 24px; text-align: center; font-size: var(--fs-meta); color: var(--ink-3); }
 .mcell {
   position: relative; aspect-ratio: 1; border-radius: 16px; padding: 8px;
   display: flex; align-items: flex-start; justify-content: flex-start;
@@ -191,24 +195,22 @@ button:disabled { cursor: default; }
 .entry-photo { position: relative; }
 .entry-photo img {
   display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover;
-  border-radius: 16px; background: var(--cell-empty);
+  border-radius: 24px; background: var(--cell-empty);
 }
 .entry-photo .count {
   position: absolute; top: 8px; right: 8px; padding: 0 8px; height: 24px; line-height: 24px;
   border-radius: 999px; background: rgba(20,20,19,.55); color: #fff; font-size: var(--fs-meta);
 }
 .entry-block {
-  min-height: 96px; border-radius: 16px; background: var(--c); color: var(--on-c);
+  min-height: 120px; border-radius: 24px;
+  background: linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c), #fff 30%));
 }
 .entry-text { padding-top: 8px; }
 .entry-text p { margin: 0; }
 .entry-note { margin-top: 8px !important; }
-.swatch-dot {
-  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-  margin-right: 8px; vertical-align: middle;
-}
+.swatch-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
 
-/* Layered glass sheets */
+/* Layered glass */
 .glass {
   background: var(--glass);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
@@ -221,15 +223,12 @@ button:disabled { cursor: default; }
   bottom: calc(env(safe-area-inset-bottom) + 16px);
   display: flex; gap: 8px; padding: 8px; border-radius: 999px;
 }
-.switcher button {
-  height: 48px; padding: 0 24px; border-radius: 999px;
-  color: var(--ink-2); font-weight: 500;
-}
+.switcher button { height: 48px; padding: 0 24px; border-radius: 999px; color: var(--ink-2); font-weight: 500; }
 .switcher button.on { background: var(--ink); color: var(--bg); font-weight: 600; }
 
 .scrim {
   position: fixed; inset: 0; z-index: 20;
-  background: rgba(20,20,19,.18);
+  background: rgba(20,20,19,.2);
   opacity: 0; pointer-events: none;
   transition: opacity 400ms ease;
 }
@@ -253,6 +252,7 @@ button:disabled { cursor: default; }
 .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .sheet-head h2 { font-size: var(--fs-head); font-weight: 600; text-wrap: balance; }
 .sheet-head .meta { margin-top: 8px; }
+.sheet-head .icon-btn { color: var(--ink); }
 
 .swatches {
   display: grid; grid-template-columns: repeat(6, 40px);
@@ -261,45 +261,30 @@ button:disabled { cursor: default; }
 }
 .sw {
   width: 40px; height: 40px; border-radius: 50%;
-  background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+  background: linear-gradient(150deg, var(--c), color-mix(in srgb, var(--c), #fff 30%));
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
 }
 .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--glass-strong), 0 0 0 4px var(--ink); }
 .custom-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-.custom-row input[type="color"] {
-  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
-  background: none; cursor: pointer;
-}
+.custom-row input[type="color"] { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .custom-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 .custom-row input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
-.field {
-  width: 100%; min-height: 96px; resize: vertical;
-  border: 1px solid var(--line); border-radius: 16px;
+.field, .text-input {
+  width: 100%; border: 1px solid var(--line); border-radius: 16px;
   background: var(--field); padding: 16px; outline: none;
 }
-.field:focus { border-color: var(--ink-3); }
+.field { min-height: 96px; resize: vertical; }
+.field:focus, .text-input:focus { border-color: var(--ink-3); }
 .photos { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; margin-top: 16px; scrollbar-width: none; }
 .thumb { position: relative; flex: 0 0 80px; height: 80px; border-radius: 16px; overflow: hidden; }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--cell-empty); cursor: zoom-in; }
-.thumb-x {
-  position: absolute; top: 8px; right: 8px;
-  width: 24px; height: 24px; border-radius: 50%;
-  background: rgba(20,20,19,.6); display: grid; place-items: center;
-}
-.photo-add {
-  flex: 0 0 80px; height: 80px; border-radius: 16px;
-  border: 1px dashed var(--ink-3); display: grid; place-items: center; color: var(--ink-2);
-}
+.thumb-x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(20,20,19,.6); display: grid; place-items: center; }
+.photo-add { flex: 0 0 80px; height: 80px; border-radius: 16px; border: 1px dashed var(--ink-3); display: grid; place-items: center; color: var(--ink-2); }
 .sheet-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; }
 
-.row-btn {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-  width: 100%; padding: 16px 0; text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-.year-row {
-  display: block; width: 100%; padding: 16px 0; text-align: left;
-  border-bottom: 1px solid var(--line);
-}
+.row-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; padding: 16px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.row-field { display: flex; flex-direction: column; gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.year-row { display: block; width: 100%; padding: 16px 0; text-align: left; border-bottom: 1px solid var(--line); }
 .year-top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .year-num { font-size: var(--fs-head); font-weight: 600; font-variant-numeric: tabular-nums; }
 .track { display: block; height: 8px; margin: 16px 0 8px; border-radius: 999px; background: var(--cell-empty); overflow: hidden; }
@@ -310,13 +295,13 @@ button:disabled { cursor: default; }
   position: fixed; inset: 0; z-index: 40;
   display: flex; flex-direction: column;
   padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
-  background: rgba(12,12,11,.94); color: #F2EFE8;
+  background: rgba(12,12,11,.94); color: #F3F0E9;
   opacity: 0; pointer-events: none;
   transition: opacity 300ms ease;
 }
 .lightbox.open { opacity: 1; pointer-events: auto; }
-.lightbox .meta { color: rgba(242,239,232,.72); }
-.lightbox .icon-btn { color: #F2EFE8; }
+.lightbox .meta { color: rgba(243,240,233,.72); }
+.lightbox .icon-btn { color: #F3F0E9; }
 .lb-top { display: flex; justify-content: space-between; align-items: center; height: 48px; }
 .lb-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .lb-stage img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 16px; }
@@ -329,23 +314,23 @@ button:disabled { cursor: default; }
 <div class="ambient" aria-hidden="true"></div>
 
 <div class="app">
-  <header class="topbar">
-    <span class="brand">Daymark</span>
-    <div class="top-actions">
-      <button class="icon-btn" id="btn-years" aria-label="All years">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
-      </button>
-      <button class="icon-btn" id="btn-settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-      </button>
-    </div>
-  </header>
-
   <section class="hero" aria-live="polite">
+    <header class="topbar">
+      <span class="brand">Daymark</span>
+      <div class="top-actions">
+        <button class="icon-btn" id="btn-years" aria-label="All years">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+        </button>
+      </div>
+    </header>
+    <p class="greeting" id="greeting">Hello</p>
     <div class="hero-num" id="streak">0</div>
     <p class="hero-label" id="streak-label"></p>
-    <p class="hero-meta" id="hero-meta"></p>
-    <button class="btn-primary" id="btn-log">Log today</button>
+    <p class="hero-meta meta" id="hero-meta"></p>
+    <button class="btn-hero" id="btn-log">Log today</button>
   </section>
 
   <main class="main" id="main"></main>
@@ -409,6 +394,10 @@ button:disabled { cursor: default; }
     </button>
   </header>
   <div style="margin-top:24px">
+    <label class="row-field">
+      <span class="meta">Your name</span>
+      <input class="text-input" id="name-input" maxlength="24" placeholder="Your name">
+    </label>
     <button class="row-btn" id="btn-clear-demo"><span class="label">Clear demo data</span><span class="meta">Sample days you haven't edited</span></button>
     <button class="row-btn danger" id="btn-erase"><span class="label">Erase everything</span><span class="meta">Removes every entry and photo</span></button>
   </div>
@@ -439,35 +428,38 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const NOW = new Date();
 
+/* Mood spectrum: warm to cool, Inside-Out style. Any color can be added as custom. */
 const PALETTE = [
-  { name: 'Moss',       hex: '#7a9a4c' },
-  { name: 'Fern',       hex: '#3f6b45' },
-  { name: 'Sage',       hex: '#9cbb7e' },
-  { name: 'Amber',      hex: '#e29a2b' },
-  { name: 'Ochre',      hex: '#d8a235' },
-  { name: 'Terracotta', hex: '#d0683f' },
-  { name: 'Clay',       hex: '#e8977a' },
-  { name: 'Umber',      hex: '#8a5a3c' },
-  { name: 'Slate',      hex: '#4f6f8c' },
-  { name: 'Dusk',       hex: '#6e7fa6' },
-  { name: 'Sand',       hex: '#e6cf9c' },
-  { name: 'Charcoal',   hex: '#33322e' }
+  { name: 'Joy',      hex: '#f6c945' },
+  { name: 'Excited',  hex: '#f58a3c' },
+  { name: 'Loved',    hex: '#ee7c9e' },
+  { name: 'Angry',    hex: '#e0524a' },
+  { name: 'Anxious',  hex: '#8c6bc9' },
+  { name: 'Sad',      hex: '#4f74c4' },
+  { name: 'Tired',    hex: '#8e96a8' },
+  { name: 'Bored',    hex: '#a9a79c' },
+  { name: 'Neutral',  hex: '#e2d8c3' },
+  { name: 'Calm',     hex: '#5fc2b0' },
+  { name: 'Hopeful',  hex: '#7cc4ee' },
+  { name: 'Content',  hex: '#8cc66b' }
 ];
-const AMBIENT_DEFAULT = '#d9c9a0';
-const SEED_WEIGHTS = [0,0,0,1,1,2,3,3,4,6,8,10,10,11];
+const AMBIENT_DEFAULT = '#e2d8c3';
+const SEED_WEIGHTS = [0,0,0,1,1,2,3,3,4,6,8,9,9,10,11];
 const SEED_NOTES = [
   'Slow morning, good walk.', 'Long day, short temper.', 'Rain all afternoon.',
   'Shipped the thing. Finally.', 'Quiet. Tea and a book.', 'Too much food, too good.',
   '', '', 'Tired but steady.', 'Sun on the balcony.', 'Nothing happened. That was nice.',
   '', 'Big run, legs heavy.', 'Cooked something new.'
 ];
+const DEFAULT_NAME = 'Neel';
 
 const state = {
   view: 'year',
   year: NOW.getFullYear(),
   monthCursor: new Date(NOW.getFullYear(), NOW.getMonth(), 1),
   journalYear: NOW.getFullYear(),
-  entries: new Map()
+  entries: new Map(),
+  name: DEFAULT_NAME
 };
 const sheet = { open: false, key: null, draft: null };
 const lb = { list: [], i: 0, open: false };
@@ -479,8 +471,7 @@ const pad = n => String(n).padStart(2, '0');
 const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const startOfToday = () => new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
-const today = () => startOfToday();
+const today = () => new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
 const sameDay = (a, b) => keyOf(a) === keyOf(b);
 const daysInYear = y => (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365);
 const doyOf = d => Math.round((d - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
@@ -495,7 +486,18 @@ function onColor(hex) {
   const L = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   return L > 0.6 ? '#1c1b18' : '#fbf9f4';
 }
-function setAmbient(hex) { document.documentElement.style.setProperty('--ambient', hex); }
+function mixHex(a, b, t) {
+  const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+function setMood(hex) {
+  const s = document.documentElement.style;
+  s.setProperty('--ambient', hex);
+  s.setProperty('--mood', hex);
+  s.setProperty('--mood-2', mixHex(hex, '#ffffff', 0.35));
+  s.setProperty('--on-mood', onColor(hex));
+}
 function todayColor() { const e = state.entries.get(keyOf(today())); return e ? e.color : AMBIENT_DEFAULT; }
 
 /* ---------- streaks & stats ---------- */
@@ -605,6 +607,7 @@ async function seedDemo() {
 /* ---------- rendering: hero ---------- */
 function renderHero() {
   const streak = currentStreak();
+  $('#greeting').textContent = state.name ? `Hello, ${state.name}` : 'Hello';
   $('#streak').textContent = streak;
   $('#streak-label').textContent = streak ? (streak === 1 ? 'day in a row' : 'days in a row') : 'No streak yet';
   const best = longestRun(Array.from(state.entries.keys()).sort().map(parseKey));
@@ -612,7 +615,7 @@ function renderHero() {
   const logged = entriesIn(cur).length;
   $('#hero-meta').textContent = `Best ${best} days · ${logged} logged in ${cur}`;
   $('#btn-log').textContent = state.entries.has(keyOf(today())) ? 'Edit today' : 'Log today';
-  if (!sheet.open) setAmbient(todayColor());
+  if (!sheet.open) setMood(todayColor());
 }
 
 /* ---------- rendering: main views ---------- */
@@ -729,7 +732,7 @@ function journalHTML() {
     const n = e.photoIds.length;
     const media = n
       ? `<div class="entry-photo"><img data-photo="${e.photoIds[0]}" alt="">${n > 1 ? `<span class="count">${n}</span>` : ''}</div>`
-      : `<div class="entry-block" style="--c:${e.color};--on-c:${onColor(e.color)}"></div>`;
+      : `<div class="entry-block" style="--c:${e.color}"></div>`;
     return `
       <article class="entry" data-act="day" data-date="${e.date}" tabindex="0" role="button" aria-label="${label}, ${nameOf(e.color)}">
         ${media}
@@ -743,9 +746,8 @@ function journalHTML() {
 }
 
 function chev(dir) {
-  return dir === 'l'
-    ? '<svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round"><path d="M15 6l-6 6 6 6"/></svg>'
-    : '<svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round"><path d="M9 6l6 6-6 6"/></svg>';
+  const d = dir === 'l' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6';
+  return `<svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round"><path d="${d}"/></svg>`;
 }
 
 function renderMain(animate = false) {
@@ -783,7 +785,7 @@ function closeAll() {
   if (wasDay) {
     if (sheet.draft) sheet.draft.photos.forEach(p => { if (p.isNew) URL.revokeObjectURL(p.url); });
     sheet.draft = null;
-    setAmbient(todayColor());
+    setMood(todayColor());
   }
 }
 
@@ -820,9 +822,9 @@ function refreshSheetBits() {
   $('#custom').value = d.color || '#8a9a7b';
   $('#sheet-meta').textContent = d.color
     ? (d.wasLogged ? 'Logged as ' : 'Unsaved as ') + nameOf(d.color)
-    : 'Pick a color to log this day';
+    : 'Pick a mood color for this day';
   $('#btn-save').disabled = !d.color;
-  setAmbient(d.color || todayColor());
+  setMood(d.color || todayColor());
 }
 
 function renderPhotos() {
@@ -990,7 +992,7 @@ function stepLb(dir) {
 /* ---------- events ---------- */
 $('#btn-log').addEventListener('click', () => openDay(keyOf(today())));
 $('#btn-years').addEventListener('click', () => { renderYears(); openSheet('years-sheet'); });
-$('#btn-settings').addEventListener('click', () => openSheet('settings-sheet'));
+$('#btn-settings').addEventListener('click', () => { $('#name-input').value = state.name; openSheet('settings-sheet'); });
 $('#scrim').addEventListener('click', closeAll);
 $$('[data-close]').forEach(b => b.addEventListener('click', closeAll));
 
@@ -1065,6 +1067,11 @@ $('#file').addEventListener('change', async ev => {
   if (sheet.draft) renderPhotos();
 });
 
+$('#name-input').addEventListener('change', async e => {
+  state.name = e.target.value.trim().slice(0, 24);
+  try { await run(['meta'], 'readwrite', t => t.objectStore('meta').put(state.name, 'name')); } catch (err) {}
+  renderHero();
+});
 $('#btn-clear-demo').addEventListener('click', e => twoTap(e.currentTarget, clearDemo));
 $('#btn-erase').addEventListener('click', e => twoTap(e.currentTarget, eraseAll));
 
@@ -1075,7 +1082,6 @@ $('#years-list').addEventListener('click', e => {
   state.view = 'year';
   closeAll();
   renderMain(true);
-  $$('.switcher button').forEach(b => {});
 });
 
 $('#lb-close').addEventListener('click', closeLb);
@@ -1105,6 +1111,13 @@ async function init() {
     if (!seeded) {
       if (state.entries.size === 0) await seedDemo();
       await run(['meta'], 'readwrite', t => t.objectStore('meta').put(true, 'seeded'));
+    }
+    const savedName = await getMeta('name');
+    if (savedName === undefined) {
+      await run(['meta'], 'readwrite', t => t.objectStore('meta').put(DEFAULT_NAME, 'name'));
+      state.name = DEFAULT_NAME;
+    } else {
+      state.name = savedName;
     }
   } catch (err) {
     $('#hero-meta').textContent = 'Storage is unavailable in this browser.';
