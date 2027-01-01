@@ -1,0 +1,6 @@
+{
+  "appId": "app.daymark.journal",
+  "appName": "Daymark",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}

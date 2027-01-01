@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daymark</title>
+<meta name="claude:search" content="Daymark is a mobile color journal. Log one color a day for how it felt, then browse a 365-day year grid, a month calendar and a photo journal, with streaks and yearly progress. Entries and photos stay in the browser.">
+<meta name="theme-color" content="#F4F1EA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+/* Plan: warm paper neutrals, one ambient hue that follows the day's color, four type sizes (56, 22, 15, 12). */
+:root {
+  --bg: #F4F1EA;
+  --ink: #25241F;
+  --ink-2: rgba(37,36,31,.64);
+  --ink-3: rgba(37,36,31,.44);
+  --line: rgba(37,36,31,.08);
+  --cell-empty: rgba(37,36,31,.08);
+  --field: rgba(255,255,255,.45);
+  --glass: rgba(255,255,255,.56);
+  --glass-strong: rgba(255,255,255,.74);
+  --hairline: rgba(255,255,255,.6);
+  --shadow: 0 8px 24px rgba(37,36,31,.08);
+  --danger: #A4472F;
+  --ambient: #BDB197;
+  --fs-hero: 56px;
+  --fs-head: 22px;
+  --fs-body: 15px;
+  --fs-meta: 12px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141413;
+    --ink: #F2EFE8;
+    --ink-2: rgba(242,239,232,.66);
+    --ink-3: rgba(242,239,232,.46);
+    --line: rgba(242,239,232,.08);
+    --cell-empty: rgba(242,239,232,.09);
+    --field: rgba(255,255,255,.05);
+    --glass: rgba(28,28,26,.6);
+    --glass-strong: rgba(34,34,31,.8);
+    --hairline: rgba(255,255,255,.1);
+    --shadow: 0 8px 28px rgba(0,0,0,.35);
+    --danger: #E08A6E;
+    color-scheme: dark;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 var(--fs-body)/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Ambient light: one soft blurred disc, hue follows the day's color */
+.ambient {
+  position: fixed; left: 50%; top: -240px;
+  width: 760px; height: 760px; margin-left: -380px;
+  border-radius: 50%;
+  background-color: var(--ambient);
+  filter: blur(96px);
+  opacity: .9;
+  transition: background-color 900ms ease;
+  pointer-events: none; z-index: 0;
+}
+
+.app {
+  position: relative; z-index: 1;
+  height: 100%; max-width: 480px; margin: 0 auto;
+  display: flex; flex-direction: column;
+}
+.topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px 0;
+}
+.brand { font-weight: 600; letter-spacing: .01em; }
+.top-actions { display: flex; gap: 8px; }
+.icon-btn {
+  width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--ink);
+}
+.icon-btn svg, .photo-add svg, .thumb-x svg {
+  width: 24px; height: 24px; fill: none; stroke: currentColor;
+  stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+}
+.thumb-x svg { width: 16px; height: 16px; stroke: #fff; stroke-width: 2; }
+.icon-btn:disabled { opacity: .32; }
+
+/* Hero: full-bleed, no frame */
+.hero { padding: 48px 16px 32px; }
+.hero-num {
+  font-size: var(--fs-hero); font-weight: 600; line-height: 1;
+  letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+}
+.hero-label { margin-top: 8px; color: var(--ink-2); }
+.hero-meta { margin-top: 8px; font-size: var(--fs-meta); color: var(--ink-3); }
+
+.btn-primary {
+  height: 48px; padding: 0 24px; margin-top: 24px;
+  border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 600;
+}
+.btn-primary:disabled { opacity: .32; }
+.btn-ghost {
+  height: 48px; padding: 0 16px; border-radius: 999px; color: var(--ink-2);
+}
+.danger { color: var(--danger); }
+
+/* Main scroll area */
+.main {
+  flex: 1; min-height: 0; overflow-y: auto;
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 96px);
+  scrollbar-width: none;
+}
+.main::-webkit-scrollbar { display: none; }
+.enter { animation: enter 520ms cubic-bezier(.2,1.05,.3,1) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+.meta { font-size: var(--fs-meta); color: var(--ink-2); line-height: 16px; }
+.muted { color: var(--ink-3); }
+.empty { padding: 48px 0; text-align: center; color: var(--ink-2); }
+
+.nav-row { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px 8px; }
+.nav-title { font-size: var(--fs-head); font-weight: 600; text-wrap: balance; }
+.nav-sub { margin: 0 0 24px; }
+
+/* Year grid */
+.grid-scroll {
+  overflow-x: auto; overflow-y: hidden;
+  padding: 8px 8px 16px; margin: 0 -8px;
+  scrollbar-width: none;
+}
+.grid-scroll::-webkit-scrollbar { display: none; }
+.grid-inner { position: relative; }
+.months { position: relative; height: 16px; margin-bottom: 8px; }
+.months span {
+  position: absolute; top: 0; white-space: nowrap;
+  font-size: var(--fs-meta); color: var(--ink-3);
+}
+.cells {
+  display: grid; gap: 8px;
+  grid-template-rows: repeat(7, 16px);
+}
+.cell {
+  width: 16px; height: 16px; border-radius: 4px; display: block;
+  background: var(--cell-empty);
+}
+.cell.future { background: transparent; box-shadow: inset 0 0 0 1px var(--cell-empty); }
+.cell.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
+.legend-item { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-meta); color: var(--ink-2); }
+.legend-item i { width: 16px; height: 16px; border-radius: 4px; display: block; }
+
+/* Month calendar */
+.weekdays, .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.weekdays span {
+  height: 24px; line-height: 24px; text-align: center;
+  font-size: var(--fs-meta); color: var(--ink-3);
+}
+.mcell {
+  position: relative; aspect-ratio: 1; border-radius: 16px; padding: 8px;
+  display: flex; align-items: flex-start; justify-content: flex-start;
+  background: var(--cell-empty); color: var(--ink-2);
+  font-size: var(--fs-meta); font-weight: 600; font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.mcell.logged { background: var(--c); color: var(--on-c); }
+.mcell.future { background: transparent; box-shadow: inset 0 0 0 1px var(--cell-empty); color: var(--ink-3); }
+.mcell.today { box-shadow: inset 0 0 0 2px var(--ink); }
+.mcell.blank { background: none; }
+.mcell .dot {
+  position: absolute; right: 8px; bottom: 8px;
+  width: 8px; height: 8px; border-radius: 50%; background: var(--on-c);
+}
+
+/* Journal feed */
+.feed { columns: 2; column-gap: 16px; }
+.entry { break-inside: avoid; margin-bottom: 24px; cursor: pointer; }
+.entry:focus-visible { outline-offset: 4px; }
+.entry-photo { position: relative; }
+.entry-photo img {
+  display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover;
+  border-radius: 16px; background: var(--cell-empty);
+}
+.entry-photo .count {
+  position: absolute; top: 8px; right: 8px; padding: 0 8px; height: 24px; line-height: 24px;
+  border-radius: 999px; background: rgba(20,20,19,.55); color: #fff; font-size: var(--fs-meta);
+}
+.entry-block {
+  min-height: 96px; border-radius: 16px; background: var(--c); color: var(--on-c);
+}
+.entry-text { padding-top: 8px; }
+.entry-text p { margin: 0; }
+.entry-note { margin-top: 8px !important; }
+.swatch-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: 8px; vertical-align: middle;
+}
+
+/* Layered glass sheets */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow);
+}
+.switcher {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 10;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  display: flex; gap: 8px; padding: 8px; border-radius: 999px;
+}
+.switcher button {
+  height: 48px; padding: 0 24px; border-radius: 999px;
+  color: var(--ink-2); font-weight: 500;
+}
+.switcher button.on { background: var(--ink); color: var(--bg); font-weight: 600; }
+
+.scrim {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(20,20,19,.18);
+  opacity: 0; pointer-events: none;
+  transition: opacity 400ms ease;
+}
+.scrim.open { opacity: 1; pointer-events: auto; }
+.sheet {
+  position: fixed; left: 50%; bottom: 0; z-index: 30;
+  width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto;
+  padding: 8px 16px calc(env(safe-area-inset-bottom) + 24px);
+  border-radius: 24px 24px 0 0; border-bottom: 0;
+  background: var(--glass-strong);
+  transform: translate(-50%, 104%);
+  visibility: hidden;
+  transition: transform 560ms cubic-bezier(.2,1.25,.35,1), visibility 0s linear 560ms;
+  scrollbar-width: none;
+}
+.sheet.open {
+  transform: translate(-50%, 0); visibility: visible;
+  transition: transform 560ms cubic-bezier(.2,1.25,.35,1), visibility 0s;
+}
+.grab { width: 40px; height: 8px; border-radius: 999px; margin: 0 auto 16px; background: var(--ink-3); }
+.sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.sheet-head h2 { font-size: var(--fs-head); font-weight: 600; text-wrap: balance; }
+.sheet-head .meta { margin-top: 8px; }
+
+.swatches {
+  display: grid; grid-template-columns: repeat(6, 40px);
+  justify-content: space-between; row-gap: 16px;
+  margin: 24px 0 16px;
+}
+.sw {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+}
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--glass-strong), 0 0 0 4px var(--ink); }
+.custom-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.custom-row input[type="color"] {
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+  background: none; cursor: pointer;
+}
+.custom-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.custom-row input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.field {
+  width: 100%; min-height: 96px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--field); padding: 16px; outline: none;
+}
+.field:focus { border-color: var(--ink-3); }
+.photos { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; margin-top: 16px; scrollbar-width: none; }
+.thumb { position: relative; flex: 0 0 80px; height: 80px; border-radius: 16px; overflow: hidden; }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--cell-empty); cursor: zoom-in; }
+.thumb-x {
+  position: absolute; top: 8px; right: 8px;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: rgba(20,20,19,.6); display: grid; place-items: center;
+}
+.photo-add {
+  flex: 0 0 80px; height: 80px; border-radius: 16px;
+  border: 1px dashed var(--ink-3); display: grid; place-items: center; color: var(--ink-2);
+}
+.sheet-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; }
+
+.row-btn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  width: 100%; padding: 16px 0; text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.year-row {
+  display: block; width: 100%; padding: 16px 0; text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.year-top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.year-num { font-size: var(--fs-head); font-weight: 600; font-variant-numeric: tabular-nums; }
+.track { display: block; height: 8px; margin: 16px 0 8px; border-radius: 999px; background: var(--cell-empty); overflow: hidden; }
+.fill { display: block; height: 100%; border-radius: 999px; }
+
+/* Lightbox */
+.lightbox {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; flex-direction: column;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+  background: rgba(12,12,11,.94); color: #F2EFE8;
+  opacity: 0; pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.lightbox.open { opacity: 1; pointer-events: auto; }
+.lightbox .meta { color: rgba(242,239,232,.72); }
+.lightbox .icon-btn { color: #F2EFE8; }
+.lb-top { display: flex; justify-content: space-between; align-items: center; height: 48px; }
+.lb-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.lb-stage img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 16px; }
+.lb-nav { position: absolute; top: 50%; transform: translateY(-50%); }
+.lb-nav.prev { left: 0; }
+.lb-nav.next { right: 0; }
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+
+<div class="app">
+  <header class="topbar">
+    <span class="brand">Daymark</span>
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-years" aria-label="All years">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="hero" aria-live="polite">
+    <div class="hero-num" id="streak">0</div>
+    <p class="hero-label" id="streak-label"></p>
+    <p class="hero-meta" id="hero-meta"></p>
+    <button class="btn-primary" id="btn-log">Log today</button>
+  </section>
+
+  <main class="main" id="main"></main>
+
+  <nav class="switcher glass" role="tablist" aria-label="View">
+    <button role="tab" data-view="year" aria-selected="true" class="on">Year</button>
+    <button role="tab" data-view="month" aria-selected="false">Month</button>
+    <button role="tab" data-view="journal" aria-selected="false">Journal</button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<section class="sheet glass" id="day-sheet" role="dialog" aria-labelledby="sheet-date">
+  <div class="grab"></div>
+  <header class="sheet-head">
+    <div>
+      <h2 id="sheet-date"></h2>
+      <p class="meta" id="sheet-meta"></p>
+    </div>
+    <button class="icon-btn" data-close aria-label="Close">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+  <div class="swatches" id="swatches"></div>
+  <label class="custom-row">
+    <input type="color" id="custom" value="#8a9a7b" aria-label="Custom color">
+    <span>Custom color</span>
+  </label>
+  <textarea class="field" id="note" placeholder="No note" maxlength="280" rows="3"></textarea>
+  <div class="photos" id="photos"></div>
+  <div class="sheet-actions">
+    <button class="btn-ghost danger" id="btn-delete"><span class="label">Delete entry</span></button>
+    <button class="btn-primary" id="btn-save" disabled>Save</button>
+  </div>
+</section>
+
+<section class="sheet glass" id="years-sheet" role="dialog" aria-labelledby="years-title">
+  <div class="grab"></div>
+  <header class="sheet-head">
+    <div>
+      <h2 id="years-title">Years</h2>
+      <p class="meta">Tap a year to open it</p>
+    </div>
+    <button class="icon-btn" data-close aria-label="Close">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+  <div id="years-list"></div>
+</section>
+
+<section class="sheet glass" id="settings-sheet" role="dialog" aria-labelledby="settings-title">
+  <div class="grab"></div>
+  <header class="sheet-head">
+    <div>
+      <h2 id="settings-title">Settings</h2>
+      <p class="meta">Entries and photos stay in this browser.</p>
+    </div>
+    <button class="icon-btn" data-close aria-label="Close">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+  <div style="margin-top:24px">
+    <button class="row-btn" id="btn-clear-demo"><span class="label">Clear demo data</span><span class="meta">Sample days you haven't edited</span></button>
+    <button class="row-btn danger" id="btn-erase"><span class="label">Erase everything</span><span class="meta">Removes every entry and photo</span></button>
+  </div>
+</section>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Photo preview">
+  <div class="lb-top">
+    <span class="meta" id="lb-count"></span>
+    <button class="icon-btn" id="lb-close" aria-label="Close preview">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="lb-stage">
+    <img id="lb-img" alt="">
+    <button class="icon-btn lb-nav prev" id="lb-prev" aria-label="Previous photo">
+      <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="icon-btn lb-nav next" id="lb-next" aria-label="Next photo">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+</div>
+
+<input type="file" id="file" accept="image/*" multiple hidden>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const NOW = new Date();
+
+const PALETTE = [
+  { name: 'Moss',       hex: '#7a9a4c' },
+  { name: 'Fern',       hex: '#3f6b45' },
+  { name: 'Sage',       hex: '#9cbb7e' },
+  { name: 'Amber',      hex: '#e29a2b' },
+  { name: 'Ochre',      hex: '#d8a235' },
+  { name: 'Terracotta', hex: '#d0683f' },
+  { name: 'Clay',       hex: '#e8977a' },
+  { name: 'Umber',      hex: '#8a5a3c' },
+  { name: 'Slate',      hex: '#4f6f8c' },
+  { name: 'Dusk',       hex: '#6e7fa6' },
+  { name: 'Sand',       hex: '#e6cf9c' },
+  { name: 'Charcoal',   hex: '#33322e' }
+];
+const AMBIENT_DEFAULT = '#d9c9a0';
+const SEED_WEIGHTS = [0,0,0,1,1,2,3,3,4,6,8,10,10,11];
+const SEED_NOTES = [
+  'Slow morning, good walk.', 'Long day, short temper.', 'Rain all afternoon.',
+  'Shipped the thing. Finally.', 'Quiet. Tea and a book.', 'Too much food, too good.',
+  '', '', 'Tired but steady.', 'Sun on the balcony.', 'Nothing happened. That was nice.',
+  '', 'Big run, legs heavy.', 'Cooked something new.'
+];
+
+const state = {
+  view: 'year',
+  year: NOW.getFullYear(),
+  monthCursor: new Date(NOW.getFullYear(), NOW.getMonth(), 1),
+  journalYear: NOW.getFullYear(),
+  entries: new Map()
+};
+const sheet = { open: false, key: null, draft: null };
+const lb = { list: [], i: 0, open: false };
+const urlCache = new Map();
+let db = null;
+
+/* ---------- dates ---------- */
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const startOfToday = () => new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
+const today = () => startOfToday();
+const sameDay = (a, b) => keyOf(a) === keyOf(b);
+const daysInYear = y => (new Date(y, 1, 29).getMonth() === 1 ? 366 : 365);
+const doyOf = d => Math.round((d - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
+const fmt = (d, opts) => d.toLocaleDateString('en', opts);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- color helpers ---------- */
+const nameOf = hex => { const p = PALETTE.find(p => p.hex === hex.toLowerCase()); return p ? p.name : 'Custom'; };
+function onColor(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const L = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return L > 0.6 ? '#1c1b18' : '#fbf9f4';
+}
+function setAmbient(hex) { document.documentElement.style.setProperty('--ambient', hex); }
+function todayColor() { const e = state.entries.get(keyOf(today())); return e ? e.color : AMBIENT_DEFAULT; }
+
+/* ---------- streaks & stats ---------- */
+const has = d => state.entries.has(keyOf(d));
+function currentStreak() {
+  let d = today();
+  if (!has(d)) d = addDays(d, -1);
+  let n = 0;
+  while (has(d)) { n++; d = addDays(d, -1); }
+  return n;
+}
+function longestRun(dates) {
+  let best = 0, run = 0, prev = null;
+  for (const d of dates) {
+    run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+  }
+  return best;
+}
+const entriesIn = y => Array.from(state.entries.values()).filter(e => e.date.startsWith(y + '-'));
+const datesIn = y => entriesIn(y).map(e => e.date).sort().map(parseKey);
+function topColor(list) {
+  const c = new Map();
+  list.forEach(e => c.set(e.color, (c.get(e.color) || 0) + 1));
+  let best = null, n = 0;
+  for (const [k, v] of c) if (v > n) { best = k; n = v; }
+  return best;
+}
+
+/* ---------- IndexedDB ---------- */
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('daymark', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('entries', { keyPath: 'date' });
+      d.createObjectStore('photos', { keyPath: 'id' });
+      d.createObjectStore('meta');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function run(stores, mode, work) {
+  return new Promise((res, rej) => {
+    const t = db.transaction(stores, mode);
+    work(t);
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new Error('aborted'));
+  });
+}
+function readAll(store) {
+  return new Promise((res, rej) => {
+    const q = db.transaction(store).objectStore(store).getAll();
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+function getPhoto(id) {
+  return new Promise((res, rej) => {
+    const q = db.transaction('photos').objectStore('photos').get(id);
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+function getMeta(key) {
+  return new Promise(res => {
+    const q = db.transaction('meta').objectStore('meta').get(key);
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => res(undefined);
+  });
+}
+async function photoURL(id) {
+  if (urlCache.has(id)) return urlCache.get(id);
+  const rec = await getPhoto(id);
+  if (!rec) return null;
+  const u = URL.createObjectURL(rec.blob);
+  urlCache.set(id, u);
+  return u;
+}
+async function hydrate(root) {
+  for (const img of root.querySelectorAll('img[data-photo]')) {
+    const u = await photoURL(img.dataset.photo);
+    if (u && img.isConnected) img.src = u;
+  }
+}
+
+/* ---------- seed demo data (past 90 days) ---------- */
+async function seedDemo() {
+  const end = addDays(today(), -1);
+  let s = 20261003;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const recs = [];
+  for (let i = 0; i < 90; i++) {
+    const d = addDays(end, -i);
+    if (rnd() < 0.1) continue;
+    const color = PALETTE[SEED_WEIGHTS[Math.floor(rnd() * SEED_WEIGHTS.length)]].hex;
+    const note = SEED_NOTES[Math.floor(rnd() * SEED_NOTES.length)];
+    recs.push({ date: keyOf(d), color, note, photoIds: [], demo: true, updatedAt: d.getTime() });
+  }
+  await run(['entries'], 'readwrite', t => recs.forEach(r => t.objectStore('entries').put(r)));
+  recs.forEach(r => state.entries.set(r.date, r));
+}
+
+/* ---------- rendering: hero ---------- */
+function renderHero() {
+  const streak = currentStreak();
+  $('#streak').textContent = streak;
+  $('#streak-label').textContent = streak ? (streak === 1 ? 'day in a row' : 'days in a row') : 'No streak yet';
+  const best = longestRun(Array.from(state.entries.keys()).sort().map(parseKey));
+  const cur = NOW.getFullYear();
+  const logged = entriesIn(cur).length;
+  $('#hero-meta').textContent = `Best ${best} days · ${logged} logged in ${cur}`;
+  $('#btn-log').textContent = state.entries.has(keyOf(today())) ? 'Edit today' : 'Log today';
+  if (!sheet.open) setAmbient(todayColor());
+}
+
+/* ---------- rendering: main views ---------- */
+function yearHTML() {
+  const y = state.year, cur = NOW.getFullYear(), t = today();
+  const first = addDays(new Date(y, 0, 1), -new Date(y, 0, 1).getDay());
+  const last = new Date(y, 11, 31);
+  const end = addDays(last, 6 - last.getDay());
+  const total = Math.round((end - first) / 864e5) + 1;
+  const W = total / 7;
+
+  let months = '';
+  for (let m = 0; m < 12; m++) {
+    const d = new Date(y, m, 1);
+    const w = Math.floor(Math.round((d - first) / 864e5) / 7);
+    months += `<span style="left:${w * 24}px">${fmt(d, { month: 'short' })}</span>`;
+  }
+
+  let cells = '';
+  for (let i = 0; i < total; i++) {
+    const d = addDays(first, i);
+    if (d.getFullYear() !== y) continue;
+    const w = Math.floor(i / 7), r = i % 7;
+    const k = keyOf(d), e = state.entries.get(k);
+    const cls = ['cell'];
+    const style = `grid-column:${w + 1};grid-row:${r + 1};` + (e ? `background:${e.color};` : '');
+    if (sameDay(d, t)) cls.push('today');
+    const label = fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + (e ? `, ${nameOf(e.color)}` : ', not logged');
+    if (d > t) {
+      cls.push('future');
+      cells += `<span class="${cls.join(' ')}" style="${style}"></span>`;
+    } else {
+      if (!e) cls.push('empty');
+      cells += `<button class="${cls.join(' ')}" style="${style}" data-act="day" data-date="${k}" aria-label="${label}"></button>`;
+    }
+  }
+
+  const ys = entriesIn(y);
+  const counts = new Map();
+  ys.forEach(e => counts.set(e.color, (counts.get(e.color) || 0) + 1));
+  const legend = Array.from(counts).sort((a, b) => b[1] - a[1]).slice(0, 6)
+    .map(([c, n]) => `<span class="legend-item"><i style="background:${c}"></i>${nameOf(c)} ${n}</span>`).join('');
+  const sub = y === cur
+    ? `${ys.length} of ${doyOf(t)} days so far`
+    : `${ys.length} of ${daysInYear(y)} days logged`;
+
+  return `
+    <div class="nav-row">
+      <button class="icon-btn" data-act="py" aria-label="Previous year">${chev('l')}</button>
+      <h2 class="nav-title">${y}</h2>
+      <button class="icon-btn" data-act="ny" aria-label="Next year" ${y >= cur ? 'disabled' : ''}>${chev('r')}</button>
+    </div>
+    <p class="meta nav-sub">${sub}</p>
+    <div class="grid-scroll">
+      <div class="grid-inner" style="width:${W * 24 - 8}px">
+        <div class="months" style="width:${W * 24 - 8}px">${months}</div>
+        <div class="cells" style="grid-template-columns:repeat(${W},16px)">${cells}</div>
+      </div>
+    </div>
+    <div class="legend">${legend}</div>`;
+}
+
+function monthHTML() {
+  const c = state.monthCursor;
+  const y = c.getFullYear(), m = c.getMonth();
+  const t = today(), cur = new Date(NOW.getFullYear(), NOW.getMonth(), 1);
+  const lead = c.getDay(), days = new Date(y, m + 1, 0).getDate();
+  const heads = Array.from({ length: 7 }, (_, i) =>
+    `<span>${fmt(addDays(new Date(2024, 0, 7), i), { weekday: 'narrow' })}</span>`).join('');
+
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<span class="mcell blank"></span>';
+  let logged = 0;
+  for (let dd = 1; dd <= days; dd++) {
+    const d = new Date(y, m, dd), k = keyOf(d), e = state.entries.get(k);
+    if (e) logged++;
+    const cls = ['mcell'];
+    if (e) cls.push('logged');
+    if (d > t) cls.push('future');
+    if (sameDay(d, t)) cls.push('today');
+    const style = e ? `--c:${e.color};--on-c:${onColor(e.color)}` : '';
+    const dot = e && (e.note || e.photoIds.length) ? '<i class="dot"></i>' : '';
+    if (d > t) {
+      cells += `<span class="${cls.join(' ')}">${dd}</span>`;
+    } else {
+      const label = fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + (e ? `, ${nameOf(e.color)}` : ', not logged');
+      cells += `<button class="${cls.join(' ')}" style="${style}" data-act="day" data-date="${k}" aria-label="${label}">${dd}${dot}</button>`;
+    }
+  }
+  const atNow = y === cur.getFullYear() && m === cur.getMonth();
+  return `
+    <div class="nav-row">
+      <button class="icon-btn" data-act="pm" aria-label="Previous month">${chev('l')}</button>
+      <h2 class="nav-title">${fmt(c, { month: 'long', year: 'numeric' })}</h2>
+      <button class="icon-btn" data-act="nm" aria-label="Next month" ${atNow ? 'disabled' : ''}>${chev('r')}</button>
+    </div>
+    <p class="meta nav-sub">${logged} logged this month</p>
+    <div class="weekdays">${heads}</div>
+    <div class="month-grid" style="margin-top:8px">${cells}</div>`;
+}
+
+function journalHTML() {
+  const y = state.journalYear, cur = NOW.getFullYear();
+  const list = entriesIn(y).sort((a, b) => b.date.localeCompare(a.date));
+  const nav = `
+    <div class="nav-row">
+      <button class="icon-btn" data-act="jy" aria-label="Previous year">${chev('l')}</button>
+      <h2 class="nav-title">${y}</h2>
+      <button class="icon-btn" data-act="jny" aria-label="Next year" ${y >= cur ? 'disabled' : ''}>${chev('r')}</button>
+    </div>`;
+  if (!list.length) return nav + `<p class="empty">Nothing logged in ${y} yet.</p>`;
+  const cards = list.map(e => {
+    const label = fmt(parseKey(e.date), { weekday: 'short', day: 'numeric', month: 'short' });
+    const n = e.photoIds.length;
+    const media = n
+      ? `<div class="entry-photo"><img data-photo="${e.photoIds[0]}" alt="">${n > 1 ? `<span class="count">${n}</span>` : ''}</div>`
+      : `<div class="entry-block" style="--c:${e.color};--on-c:${onColor(e.color)}"></div>`;
+    return `
+      <article class="entry" data-act="day" data-date="${e.date}" tabindex="0" role="button" aria-label="${label}, ${nameOf(e.color)}">
+        ${media}
+        <div class="entry-text">
+          <p class="meta"><i class="swatch-dot" style="background:${e.color}"></i>${label} · ${nameOf(e.color)}</p>
+          <p class="entry-note ${e.note ? '' : 'muted'}">${e.note ? esc(e.note) : 'No note'}</p>
+        </div>
+      </article>`;
+  }).join('');
+  return nav + `<div class="feed">${cards}</div>`;
+}
+
+function chev(dir) {
+  return dir === 'l'
+    ? '<svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round"><path d="M15 6l-6 6 6 6"/></svg>'
+    : '<svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round"><path d="M9 6l6 6-6 6"/></svg>';
+}
+
+function renderMain(animate = false) {
+  const m = $('#main');
+  const prevTop = m.scrollTop;
+  m.innerHTML = state.view === 'year' ? yearHTML() : state.view === 'month' ? monthHTML() : journalHTML();
+  if (animate) {
+    m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter');
+    m.scrollTop = 0;
+  } else {
+    m.scrollTop = prevTop;
+  }
+  hydrate(m);
+  const gs = $('.grid-scroll');
+  if (gs) gs.scrollLeft = gs.scrollWidth;
+  $$('.switcher button').forEach(b => {
+    const on = b.dataset.view === state.view;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on);
+  });
+}
+
+function renderAll() { renderHero(); renderMain(false); }
+
+/* ---------- sheets ---------- */
+function openSheet(id) {
+  $('#scrim').classList.add('open');
+  $('#' + id).classList.add('open');
+}
+function closeAll() {
+  const wasDay = sheet.open;
+  sheet.open = false;
+  $$('.sheet.open').forEach(s => s.classList.remove('open'));
+  $('#scrim').classList.remove('open');
+  if (wasDay) {
+    if (sheet.draft) sheet.draft.photos.forEach(p => { if (p.isNew) URL.revokeObjectURL(p.url); });
+    sheet.draft = null;
+    setAmbient(todayColor());
+  }
+}
+
+function openDay(key) {
+  if (lb.open) return;
+  const e = state.entries.get(key);
+  sheet.open = true;
+  sheet.key = key;
+  sheet.draft = {
+    color: e ? e.color : null,
+    note: e ? e.note : '',
+    photos: e ? e.photoIds.map(id => ({ id, isNew: false })) : [],
+    removed: [],
+    wasLogged: !!e
+  };
+  const d = parseKey(key);
+  $('#sheet-date').textContent = fmt(d, {
+    weekday: 'long', day: 'numeric', month: 'long',
+    year: d.getFullYear() !== NOW.getFullYear() ? 'numeric' : undefined
+  });
+  $('#note').value = sheet.draft.note;
+  $('#btn-delete').hidden = !e;
+  $('#swatches').innerHTML = PALETTE.map(p =>
+    `<button class="sw" style="--c:${p.hex}" data-hex="${p.hex}" aria-label="${p.name}" aria-pressed="false"></button>`).join('');
+  renderPhotos();
+  refreshSheetBits();
+  openSheet('day-sheet');
+}
+
+function refreshSheetBits() {
+  const d = sheet.draft;
+  if (!d) return;
+  $$('.sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hex === d.color)));
+  $('#custom').value = d.color || '#8a9a7b';
+  $('#sheet-meta').textContent = d.color
+    ? (d.wasLogged ? 'Logged as ' : 'Unsaved as ') + nameOf(d.color)
+    : 'Pick a color to log this day';
+  $('#btn-save').disabled = !d.color;
+  setAmbient(d.color || todayColor());
+}
+
+function renderPhotos() {
+  const d = sheet.draft;
+  $('#photos').innerHTML =
+    `<button class="photo-add" id="add-photo" aria-label="Add photos"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>` +
+    d.photos.map((p, i) => `
+      <div class="thumb">
+        <img alt="" data-i="${i}" ${p.isNew ? `src="${p.url}"` : `data-photo="${p.id}"`}>
+        <button class="thumb-x" data-rm="${i}" aria-label="Remove photo"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+      </div>`).join('');
+  hydrate($('#photos'));
+}
+
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * s);
+    c.height = Math.round(bmp.height * s);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+    return blob || file;
+  } catch (err) {
+    return file;
+  }
+}
+
+async function saveDraft() {
+  const d = sheet.draft, key = sheet.key;
+  if (!d || !d.color) return;
+  const rec = {
+    date: key,
+    color: d.color,
+    note: d.note.trim(),
+    photoIds: d.photos.map(p => p.id),
+    demo: false,
+    updatedAt: Date.now()
+  };
+  try {
+    await run(['entries', 'photos'], 'readwrite', t => {
+      t.objectStore('entries').put(rec);
+      const ps = t.objectStore('photos');
+      d.photos.forEach(p => { if (p.isNew) ps.put({ id: p.id, date: key, blob: p.blob }); });
+      d.removed.forEach(id => ps.delete(id));
+    });
+  } catch (err) {
+    $('#sheet-meta').textContent = 'Could not save. Storage may be full.';
+    return;
+  }
+  d.photos.forEach(p => { if (p.isNew) urlCache.set(p.id, p.url); });
+  d.removed.forEach(id => {
+    const u = urlCache.get(id);
+    if (u) { URL.revokeObjectURL(u); urlCache.delete(id); }
+  });
+  state.entries.set(key, rec);
+  sheet.draft = null;
+  closeAll();
+  renderAll();
+}
+
+async function deleteEntry() {
+  const key = sheet.key;
+  const e = state.entries.get(key);
+  if (!e) return;
+  await run(['entries', 'photos'], 'readwrite', t => {
+    t.objectStore('entries').delete(key);
+    const ps = t.objectStore('photos');
+    e.photoIds.forEach(id => ps.delete(id));
+  });
+  e.photoIds.forEach(id => {
+    const u = urlCache.get(id);
+    if (u) { URL.revokeObjectURL(u); urlCache.delete(id); }
+  });
+  state.entries.delete(key);
+  closeAll();
+  renderAll();
+}
+
+function twoTap(btn, fn) {
+  const lbl = btn.querySelector('.label');
+  if (btn.dataset.armed) {
+    delete btn.dataset.armed;
+    lbl.textContent = btn.dataset.label;
+    fn();
+    return;
+  }
+  btn.dataset.armed = '1';
+  btn.dataset.label = lbl.textContent;
+  lbl.textContent = 'Tap again to confirm';
+  setTimeout(() => {
+    if (btn.dataset.armed) { delete btn.dataset.armed; lbl.textContent = btn.dataset.label; }
+  }, 3000);
+}
+
+async function clearDemo() {
+  const keys = Array.from(state.entries.values()).filter(e => e.demo).map(e => e.date);
+  if (!keys.length) return;
+  await run(['entries'], 'readwrite', t => { const s = t.objectStore('entries'); keys.forEach(k => s.delete(k)); });
+  keys.forEach(k => state.entries.delete(k));
+  renderAll();
+}
+
+async function eraseAll() {
+  await run(['entries', 'photos'], 'readwrite', t => {
+    t.objectStore('entries').clear();
+    t.objectStore('photos').clear();
+  });
+  state.entries.clear();
+  urlCache.forEach(u => URL.revokeObjectURL(u));
+  urlCache.clear();
+  renderAll();
+}
+
+function renderYears() {
+  const cur = NOW.getFullYear(), t = today();
+  const years = new Set([cur]);
+  for (const k of state.entries.keys()) years.add(Number(k.slice(0, 4)));
+  const list = Array.from(years).sort((a, b) => b - a);
+  $('#years-list').innerHTML = list.map(y => {
+    const es = entriesIn(y);
+    const total = y === cur ? doyOf(t) : daysInYear(y);
+    const pct = Math.min(100, Math.round(es.length / total * 100));
+    const best = longestRun(datesIn(y));
+    const top = topColor(es);
+    const sub = y === cur ? `${es.length} of ${total} days so far` : `${es.length} of ${total} days logged`;
+    return `
+      <button class="year-row" data-year="${y}">
+        <span class="year-top"><span class="year-num">${y}</span><span class="meta">${sub}</span></span>
+        <span class="track"><span class="fill" style="width:${pct}%;background:${top || 'var(--ink)'}"></span></span>
+        <span class="meta">Best ${best} days${top ? ` · Most used ${nameOf(top)}` : ''}</span>
+      </button>`;
+  }).join('');
+}
+
+/* ---------- lightbox ---------- */
+async function openLightbox(list, i) {
+  lb.list = list; lb.i = i; lb.open = true;
+  $('#lightbox').classList.add('open');
+  await showLb();
+}
+async function showLb() {
+  const item = lb.list[lb.i];
+  const src = item.url || await photoURL(item.id);
+  if (!lb.open) return;
+  $('#lb-img').src = src || '';
+  $('#lb-img').alt = `Photo ${lb.i + 1}`;
+  $('#lb-count').textContent = `${lb.i + 1} of ${lb.list.length}`;
+  $('#lb-prev').disabled = lb.i === 0;
+  $('#lb-next').disabled = lb.i >= lb.list.length - 1;
+}
+function closeLb() {
+  lb.open = false;
+  $('#lightbox').classList.remove('open');
+}
+function stepLb(dir) {
+  const n = lb.i + dir;
+  if (n < 0 || n >= lb.list.length) return;
+  lb.i = n;
+  showLb();
+}
+
+/* ---------- events ---------- */
+$('#btn-log').addEventListener('click', () => openDay(keyOf(today())));
+$('#btn-years').addEventListener('click', () => { renderYears(); openSheet('years-sheet'); });
+$('#btn-settings').addEventListener('click', () => openSheet('settings-sheet'));
+$('#scrim').addEventListener('click', closeAll);
+$$('[data-close]').forEach(b => b.addEventListener('click', closeAll));
+
+$$('.switcher button').forEach(b => b.addEventListener('click', () => {
+  state.view = b.dataset.view;
+  renderMain(true);
+}));
+
+$('#main').addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  const a = t.dataset.act;
+  const cur = NOW.getFullYear();
+  if (a === 'day') return openDay(t.dataset.date);
+  if (a === 'py') { state.year--; return renderMain(true); }
+  if (a === 'ny') { if (state.year < cur) state.year++; return renderMain(true); }
+  if (a === 'jy') { state.journalYear--; return renderMain(true); }
+  if (a === 'jny') { if (state.journalYear < cur) state.journalYear++; return renderMain(true); }
+  if (a === 'pm') { const c = state.monthCursor; state.monthCursor = new Date(c.getFullYear(), c.getMonth() - 1, 1); return renderMain(true); }
+  if (a === 'nm') {
+    const c = state.monthCursor;
+    const next = new Date(c.getFullYear(), c.getMonth() + 1, 1);
+    if (next <= new Date(NOW.getFullYear(), NOW.getMonth(), 1)) state.monthCursor = next;
+    return renderMain(true);
+  }
+});
+$('#main').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const t = e.target.closest('[data-act="day"]');
+  if (t) openDay(t.dataset.date);
+});
+
+$('#swatches').addEventListener('click', e => {
+  const b = e.target.closest('.sw');
+  if (!b || !sheet.draft) return;
+  sheet.draft.color = b.dataset.hex;
+  refreshSheetBits();
+});
+$('#custom').addEventListener('input', e => {
+  if (!sheet.draft) return;
+  sheet.draft.color = e.target.value.toLowerCase();
+  refreshSheetBits();
+});
+$('#note').addEventListener('input', e => { if (sheet.draft) sheet.draft.note = e.target.value; });
+$('#btn-save').addEventListener('click', saveDraft);
+$('#btn-delete').addEventListener('click', e => twoTap(e.currentTarget, deleteEntry));
+
+$('#photos').addEventListener('click', e => {
+  if (!sheet.draft) return;
+  const rm = e.target.closest('[data-rm]');
+  if (rm) {
+    const [p] = sheet.draft.photos.splice(Number(rm.dataset.rm), 1);
+    if (p.isNew) URL.revokeObjectURL(p.url); else sheet.draft.removed.push(p.id);
+    return renderPhotos();
+  }
+  if (e.target.closest('#add-photo')) return $('#file').click();
+  const img = e.target.closest('img');
+  if (img) {
+    const list = sheet.draft.photos.map(p => ({ id: p.id, url: p.url }));
+    openLightbox(list, Number(img.dataset.i));
+  }
+});
+$('#file').addEventListener('change', async ev => {
+  const files = Array.from(ev.target.files || []);
+  ev.target.value = '';
+  for (const f of files) {
+    if (f.type && !f.type.startsWith('image/')) continue;
+    const blob = await shrink(f);
+    const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    sheet.draft.photos.push({ id, isNew: true, blob, url: URL.createObjectURL(blob) });
+  }
+  if (sheet.draft) renderPhotos();
+});
+
+$('#btn-clear-demo').addEventListener('click', e => twoTap(e.currentTarget, clearDemo));
+$('#btn-erase').addEventListener('click', e => twoTap(e.currentTarget, eraseAll));
+
+$('#years-list').addEventListener('click', e => {
+  const row = e.target.closest('[data-year]');
+  if (!row) return;
+  state.year = Number(row.dataset.year);
+  state.view = 'year';
+  closeAll();
+  renderMain(true);
+  $$('.switcher button').forEach(b => {});
+});
+
+$('#lb-close').addEventListener('click', closeLb);
+$('#lb-prev').addEventListener('click', () => stepLb(-1));
+$('#lb-next').addEventListener('click', () => stepLb(1));
+$('#lightbox').addEventListener('click', e => {
+  if (e.target.classList.contains('lb-stage') || e.target.id === 'lightbox') closeLb();
+});
+
+document.addEventListener('keydown', e => {
+  if (lb.open) {
+    if (e.key === 'Escape') closeLb();
+    if (e.key === 'ArrowLeft') stepLb(-1);
+    if (e.key === 'ArrowRight') stepLb(1);
+    return;
+  }
+  if (e.key === 'Escape') closeAll();
+});
+
+/* ---------- boot ---------- */
+async function init() {
+  try {
+    db = await openDB();
+    const rows = await readAll('entries');
+    state.entries = new Map(rows.map(r => [r.date, r]));
+    const seeded = await getMeta('seeded');
+    if (!seeded) {
+      if (state.entries.size === 0) await seedDemo();
+      await run(['meta'], 'readwrite', t => t.objectStore('meta').put(true, 'seeded'));
+    }
+  } catch (err) {
+    $('#hero-meta').textContent = 'Storage is unavailable in this browser.';
+  }
+  renderAll();
+  renderMain(true);
+}
+init();
+</script>
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
